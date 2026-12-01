@@ -132,7 +132,7 @@ jobs:
             ghcr.io/${{ github.repository_owner }}/plutus-bifrost-collector:${{ github.ref_name }}
             ghcr.io/${{ github.repository_owner }}/plutus-bifrost-collector:main
 
-      - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
 
       # Signs the exact digest just pushed (steps.build.outputs.digest), not the mutable tag —
       # a customer can then verify `ghcr.io/plutus-cloud/plutus-collector` is genuinely this
@@ -225,7 +225,7 @@ jobs:
       - run: mkdir -p sbom
 
       - name: SBOM
-        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           image: ghcr.io/${{ github.repository }}:${{ github.ref_name }}
           format: cyclonedx-json
@@ -238,7 +238,7 @@ jobs:
       # and an SBOM whose whole purpose is to state what shipped should not rest on one. The
       # upload step below globs sbom/, so it needs no change.
       - name: SBOM (LiteLLM)
-        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           image: ghcr.io/${{ github.repository_owner }}/plutus-litellm-collector:${{ github.ref_name }}
           format: cyclonedx-json
@@ -247,7 +247,7 @@ jobs:
           upload-release-assets: false
 
       - name: SBOM (Bifrost)
-        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           image: ghcr.io/${{ github.repository_owner }}/plutus-bifrost-collector:${{ github.ref_name }}
           format: cyclonedx-json
