@@ -359,7 +359,7 @@ func (r *runner) checkOpenCost(ctx context.Context) {
 	if r.cfg.Prometheus != nil && !r.seriesPassed() {
 		return
 	}
-	n, err := r.cfg.OpenCost.CountAllocations(ctx, "1h")
+	n, err := r.cfg.OpenCost.CountAllocations(ctx, r.trailingHour())
 	switch {
 	case err != nil:
 		r.add(CheckAllocationNonEmpty, Error, "OpenCost could not compute allocations: "+err.Error(),
@@ -370,6 +370,16 @@ func (r *runner) checkOpenCost(ctx context.Context) {
 	default:
 		r.pass(CheckAllocationNonEmpty, fmt.Sprintf("OpenCost computed %d namespaces of allocations for the last hour", n))
 	}
+}
+
+// trailingHour is the allocation probe window: the 60 minutes ending now, as an explicit RFC3339
+// pair. OpenCost reads the "1h" keyword as the current clock hour (it rounds the end up to the next
+// hour boundary), which holds almost no data for the first minutes of every hour and would make a
+// healthy OpenCost look empty. An explicit trailing window always covers recent history, and on a
+// freshly installed collector it is empty only until OpenCost has computed its first allocations.
+func (r *runner) trailingHour() string {
+	end := r.cfg.Now().UTC().Truncate(time.Minute)
+	return end.Add(-time.Hour).Format(time.RFC3339) + "," + end.Format(time.RFC3339)
 }
 
 // seriesPassed reports whether the series checks that allocations depend on all passed.

@@ -265,3 +265,89 @@ func TestRun_WithoutAStoreOnlyOpenCostIsChecked(t *testing.T) {
 		t.Errorf("OpenCost checks should still run: %v", s)
 	}
 }
+
+// windowedOpenCost answers like OpenCost does: it has allocations only for the interval it has
+// data for, reads the "1h" keyword as the current clock hour (end rounded up to the next hour),
+// and reads an RFC3339 pair literally.
+type windowedOpenCost struct {
+	now        time.Time
+	dataStart  time.Time
+	dataEnd    time.Time
+	lastWindow string
+}
+
+func (f *windowedOpenCost) CountAllocations(ctx context.Context, window string) (int, error) {
+	f.lastWindow = window
+	var start, end time.Time
+	if window == "1h" {
+		end = f.now.Truncate(time.Hour).Add(time.Hour)
+		start = end.Add(-time.Hour)
+	} else {
+		parts := strings.Split(window, ",")
+		if len(parts) != 2 {
+			return 0, errors.New("unparseable window " + window)
+		}
+		var err error
+		if start, err = time.Parse(time.RFC3339, parts[0]); err != nil {
+			return 0, err
+		}
+		if end, err = time.Parse(time.RFC3339, parts[1]); err != nil {
+			return 0, err
+		}
+	}
+	// OpenCost has computed nothing for the part of the window that has not happened yet.
+	if end.After(f.now) {
+		end = f.now
+	}
+	if start.Before(f.dataStart) {
+		start = f.dataStart
+	}
+	if end.After(f.dataEnd) {
+		end = f.dataEnd
+	}
+	if !end.After(start.Add(10 * time.Minute)) {
+		return 0, nil
+	}
+	return 5, nil
+}
+func (f *windowedOpenCost) Provider(ctx context.Context) (string, error) { return "GCP", nil }
+
+func TestRun_NoAllocationFailureJustAfterTheTopOfAnHour(t *testing.T) {
+	// Data has existed for two days; at 13:01 the current clock hour has no allocations yet.
+	now := time.Date(2026, 10, 25, 13, 1, 0, 0, time.UTC)
+	oc := &windowedOpenCost{now: now, dataStart: now.Add(-48 * time.Hour), dataEnd: now.Add(-3 * time.Minute)}
+	cfg := baseConfig(healthyProm(), oc)
+	cfg.Now = func() time.Time { return now }
+
+	if n, _ := (&windowedOpenCost{now: now, dataStart: oc.dataStart, dataEnd: oc.dataEnd}).CountAllocations(context.Background(), "1h"); n != 0 {
+		t.Fatalf("test setup: the 1h keyword should see nothing at 13:01, got %d", n)
+	}
+	rep := Run(context.Background(), cfg)
+	if got := severities(rep)[CheckAllocationNonEmpty]; got != OK {
+		t.Errorf("allocation_nonempty = %s at 13:01 with data in the previous hour, want ok (window %q)", got, oc.lastWindow)
+	}
+	if want := "2026-10-25T12:01:00Z,2026-10-25T13:01:00Z"; oc.lastWindow != want {
+		t.Errorf("probe window = %q, want %q", oc.lastWindow, want)
+	}
+}
+
+func TestRun_NoAllocationsInTheTrailingHourStillFails(t *testing.T) {
+	now := time.Date(2026, 10, 25, 13, 1, 0, 0, time.UTC)
+	// OpenCost has computed nothing for the whole hour: not a clock-boundary effect.
+	oc := &windowedOpenCost{now: now, dataStart: now.Add(-48 * time.Hour), dataEnd: now.Add(-2 * time.Hour)}
+	cfg := baseConfig(healthyProm(), oc)
+	cfg.Now = func() time.Time { return now }
+	if got := severities(Run(context.Background(), cfg))[CheckAllocationNonEmpty]; got != Error {
+		t.Errorf("allocation_nonempty = %s with no allocations in the last hour, want error", got)
+	}
+}
+
+func TestRun_FreshInstallHasNoAllocationsYet(t *testing.T) {
+	now := time.Date(2026, 10, 25, 13, 1, 0, 0, time.UTC)
+	oc := &windowedOpenCost{now: now, dataStart: now.Add(time.Hour), dataEnd: now.Add(2 * time.Hour)}
+	cfg := baseConfig(healthyProm(), oc)
+	cfg.Now = func() time.Time { return now }
+	if got := severities(Run(context.Background(), cfg))[CheckAllocationNonEmpty]; got != Error {
+		t.Errorf("allocation_nonempty = %s before OpenCost has any data, want error (unchanged behaviour)", got)
+	}
+}
