@@ -423,7 +423,7 @@ Results are logged with the fix (`check=<id> remedy=...`), exported as
 | `cluster_ambiguity` | error, blocks the push | The store holds several clusters and no label is configured. Set `prometheus.external.clusterLabel`. |
 | `history` | warn | The store holds less history than the days to push. Expected right after an install; if OpenCost has run for longer, retention or an `emptyDir` reschedule dropped it. |
 | `opencost_reachable` | error | OpenCost does not answer. Its logs say what it is waiting for, most often its Prometheus. |
-| `allocation_nonempty` | error | OpenCost is up and its series are present but it computed no allocations for the last hour. If it started minutes ago, wait a few scrape intervals. |
+| `allocation_nonempty` | error | OpenCost is up and its series are present but it computed no allocations in the trailing 60 minutes. If it started minutes ago, wait a few scrape intervals. |
 | `pricing` | warn | OpenCost found no cloud provider and no custom rates are set; see Pricing. |
 
 `preflight.blockPushOn` lists the checks that stop a push (default `cluster_ambiguity`); a blocked
