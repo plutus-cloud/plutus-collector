@@ -20,7 +20,7 @@
 # cross-compile to each requested target (TARGETOS/TARGETARCH, set by buildx), so a multi-arch
 # image does not run the toolchain under emulation. The base is a multi-platform manifest list,
 # which is what makes the platform override resolvable.
-FROM --platform=$BUILDPLATFORM golang:1.27.3-alpine@sha256:fa3d596898d9f126af7c01d14ee7597bab3f39cccf392ef36b69fe77cd681f18 AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS builder
 
 ARG TARGETOS=linux
 ARG TARGETARCH=amd64
