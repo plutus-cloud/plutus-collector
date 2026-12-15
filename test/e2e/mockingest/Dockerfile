@@ -1,6 +1,6 @@
 # Test-only image for the end-to-end run; never published. Build from the repository root:
 #   docker build -f test/e2e/mockingest/Dockerfile -t plutus-mock-ingest:e2e .
-FROM golang:1.27.3-alpine@sha256:fa3d596898d9f126af7c01d14ee7597bab3f39cccf392ef36b69fe77cd681f18 AS build
+FROM golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS build
 WORKDIR /src
 COPY go.mod ./
 COPY test/e2e/mockingest ./test/e2e/mockingest
